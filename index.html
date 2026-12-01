@@ -1,0 +1,831 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ETS Cleaning Inspection Dashboard</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f6f9;
+  margin: 0;
+  padding: 24px;
+  color: #222;
+}
+
+h1 { margin: 0 0 20px; }
+
+.filters {
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 3px 8px rgba(0,0,0,.1);
+  margin-bottom: 18px;
+}
+
+select, input, button {
+  padding: 9px;
+  font-size: 14px;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid #aaa;
+  border-radius: 4px;
+  background: white;
+}
+
+button:hover { background: #eaf1f8; }
+
+.print-btn {
+  margin-left: auto;
+  background: #087c9e;
+  color: white;
+  border: none;
+  border-radius: 5px;
+}
+
+.report {
+  display: none;
+  background: white;
+  padding: 18px;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(0,0,0,.1);
+  margin-bottom: 25px;
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.info-item {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.info-item b { font-weight: bold; }
+
+.badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: white;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.badge.normal { background: #3498db; }
+.badge.spot { background: #f39c12; }
+.badge.deep { background: #e74c3c; }
+
+.note-section {
+  border-top: 1px solid #ddd;
+  margin-top: 17px;
+  padding-top: 13px;
+}
+
+.note-title {
+  font-weight: bold;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.note-content {
+  background: #f4f6f9;
+  padding: 12px 15px;
+  border-radius: 7px;
+  min-height: 40px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.gallery-section { margin-top: 25px; }
+
+.gallery-section h2 {
+  font-size: 21px;
+  margin-bottom: 14px;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 15px;
+}
+
+.gallery img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 9px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0,0,0,.18);
+  background: #eee;
+}
+
+.empty-message {
+  color: #888;
+  font-size: 13px;
+  padding: 10px 0;
+}
+
+.status {
+  display: none;
+  padding: 12px;
+  background: #fff3cd;
+  border-radius: 7px;
+  margin-bottom: 15px;
+}
+
+#viewer {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.92);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  cursor: pointer;
+}
+
+#viewer img {
+  max-width: 92%;
+  max-height: 90%;
+  object-fit: contain;
+}
+
+@media(max-width: 900px) {
+  .report-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media(max-width: 600px) {
+  body { padding: 12px; }
+  .report-grid { grid-template-columns: repeat(2, 1fr); }
+  .gallery { grid-template-columns: repeat(2, 1fr); }
+  .gallery img { height: 160px; }
+  .print-btn { margin-left: 0; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+
+  body {
+    background: white;
+    padding: 0;
+    color: black;
+  }
+
+  h1 { font-size: 21px; }
+
+  .filters, #viewer, .status { display: none !important; }
+
+  .report {
+    display: block !important;
+    box-shadow: none;
+    border: 1px solid #ddd;
+    padding: 12px;
+  }
+
+  .report-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .note-content { background: #f4f4f4 !important; }
+
+  .gallery {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .gallery img {
+    height: 190px;
+    object-fit: contain;
+    box-shadow: none;
+    border: 1px solid #ddd;
+    break-inside: avoid;
+  }
+
+  .gallery-section { break-inside: auto; }
+  .gallery-section h2 { break-after: avoid; }
+}
+</style>
+</head>
+
+<body>
+
+<h1>ETS Cleaning Inspection Dashboard</h1>
+
+<div class="filters" id="filters">
+
+  <label>Train Set
+    <select id="trainSelect">
+      <option value="">Select Train</option>
+    </select>
+  </label>
+
+  <label>Tarikh
+    <input type="date" id="dateSelect">
+  </label>
+
+  <label>Jenis
+    <select id="typeSelect">
+      <option value="">Select Type</option>
+    </select>
+  </label>
+
+  <label>Masa
+    <select id="timeSelect">
+      <option value="">Select Time</option>
+    </select>
+  </label>
+
+  <button onclick="loadReport()">Load Report</button>
+
+  <button class="print-btn" onclick="printReport()">
+    Print PDF
+  </button>
+
+</div>
+
+<div id="status" class="status"></div>
+
+<!-- REPORT INFORMATION -->
+
+<div class="report" id="report">
+
+  <div class="report-grid">
+
+    <div class="info-item">
+      <b>Train Set:</b>
+      <span id="trainSpan"></span>
+    </div>
+
+    <div class="info-item">
+      <b>Tarikh:</b>
+      <span id="dateSpan"></span>
+    </div>
+
+    <div class="info-item">
+      <b>Depoh / Stesen:</b>
+      <span id="depotSpan"></span>
+    </div>
+
+    <div class="info-item">
+      <b>Jenis:</b>
+      <span id="cleaningType" class="badge"></span>
+    </div>
+
+    <div class="info-item">
+      <b>Masa Mula:</b>
+      <span id="startTime"></span>
+    </div>
+
+    <div class="info-item">
+      <b>Penyelia:</b>
+      <span id="supervisor"></span>
+    </div>
+
+  </div>
+
+  <!-- NEW: CATATAN FROM COLUMN N -->
+
+  <div class="note-section">
+    <div class="note-title">CATATAN</div>
+    <div class="note-content" id="noteSpan">
+      -
+    </div>
+  </div>
+
+</div>
+
+<!-- IMAGE GALLERIES -->
+
+<div class="gallery-section">
+  <h2>Sebelum Cucian</h2>
+  <div class="gallery" id="before"></div>
+</div>
+
+<div class="gallery-section">
+  <h2>Semasa Cucian</h2>
+  <div class="gallery" id="during"></div>
+</div>
+
+<div class="gallery-section">
+  <h2>Selepas Cucian</h2>
+  <div class="gallery" id="after"></div>
+</div>
+
+<!-- IMAGE VIEWER -->
+
+<div id="viewer" onclick="closeViewer()">
+  <img id="viewerImg" alt="Inspection Image">
+</div>
+
+<script>
+
+const sheetURL =
+"https://docs.google.com/spreadsheets/d/1kKb3MwSUXLsfu2mLKFcygGS27wKMksAMASERRe4ebaE/gviz/tq?tqx=out:json&gid=1632722066";
+
+let rowsData = [];
+
+const params = new URLSearchParams(window.location.search);
+
+const paramTrain = params.get("train");
+const paramDate = params.get("date");
+const paramType = params.get("type");
+const paramTime = params.get("time");
+
+const $ = id => document.getElementById(id);
+
+
+/* =========================
+   DATE CONVERSION
+========================= */
+
+function parseSheetDate(value) {
+
+  if (!value) return "";
+
+  let s = String(value);
+
+  let match = s.match(
+    /Date\((\d+),(\d+),(\d+)/
+  );
+
+  if (match) {
+
+    let y = match[1];
+    let m = String(Number(match[2]) + 1).padStart(2,"0");
+    let d = String(Number(match[3])).padStart(2,"0");
+
+    return `${y}-${m}-${d}`;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+
+  return s;
+}
+
+
+function displayDate(value) {
+
+  if (!value) return "";
+
+  let p = value.split("-");
+
+  if (p.length !== 3) return value;
+
+  return `${p[2]}/${p[1]}/${p[0]}`;
+}
+
+
+/* =========================
+   TIME CONVERSION
+   STANDARD: HH:MM
+========================= */
+
+function normalizeTime(value) {
+
+  if (value === null || value === undefined || value === "") {
+    return "";
+  }
+
+  let s = String(value).trim();
+
+  let match = s.match(
+    /Date\([^)]*,(\d+),(\d+),(\d+)/
+  );
+
+  if (match) {
+
+    let h = Number(match[1]);
+    let m = Number(match[2]);
+
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+  }
+
+  let ampm = s.match(
+    /^(\d{1,2}):(\d{1,2})(?::\d{1,2})?\s*(AM|PM)$/i
+  );
+
+  if (ampm) {
+
+    let h = Number(ampm[1]);
+    let m = Number(ampm[2]);
+    let period = ampm[3].toUpperCase();
+
+    if (period === "PM" && h < 12) h += 12;
+    if (period === "AM" && h === 12) h = 0;
+
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+  }
+
+  let plain = s.match(/^(\d{1,2}):(\d{1,2})/);
+
+  if (plain) {
+
+    let h = Number(plain[1]);
+    let m = Number(plain[2]);
+
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+  }
+
+  return "";
+}
+
+
+function displayTime(value) {
+
+  let normalized = normalizeTime(value);
+
+  if (!normalized) return "";
+
+  let [h,m] = normalized.split(":").map(Number);
+
+  let period = h >= 12 ? "PM" : "AM";
+
+  let displayHour = h % 12 || 12;
+
+  return `${displayHour}:${String(m).padStart(2,"0")} ${period}`;
+}
+
+
+/* =========================
+   DRIVE IMAGE ID EXTRACTION
+========================= */
+
+function extractDriveIDs(text) {
+
+  if (!text) return [];
+
+  let ids = [];
+
+  let links = String(text).split(",");
+
+  links.forEach(link => {
+
+    link = link.trim();
+
+    let match = link.match(/[?&]id=([^&\s]+)/);
+
+    if (!match) {
+      match = link.match(/\/file\/d\/([^/?]+)/);
+    }
+
+    if (match) {
+
+      let id = decodeURIComponent(match[1])
+        .replace(/["']/g,"")
+        .trim();
+
+      if (id && !ids.includes(id)) {
+        ids.push(id);
+      }
+    }
+
+  });
+
+  return ids;
+}
+
+
+/* =========================
+   RENDER IMAGES
+========================= */
+
+function renderImages(ids, container) {
+
+  container.innerHTML = "";
+
+  if (!ids.length) {
+
+    container.innerHTML =
+      '<div class="empty-message">Tiada gambar direkodkan.</div>';
+
+    return;
+  }
+
+  ids.forEach(id => {
+
+    let img = document.createElement("img");
+
+    img.loading = "lazy";
+    img.alt = "ETS Cleaning Inspection";
+    img.src = `https://lh3.googleusercontent.com/d/${id}=w1200`;
+
+    img.onerror = function() {
+      this.style.display = "none";
+    };
+
+    img.onclick = function() {
+
+      $("viewerImg").src = this.src;
+      $("viewer").style.display = "flex";
+
+    };
+
+    container.appendChild(img);
+
+  });
+
+}
+
+
+function closeViewer() {
+  $("viewer").style.display = "none";
+  $("viewerImg").src = "";
+}
+
+
+/* =========================
+   POPULATE FILTERS
+========================= */
+
+function populateFilters() {
+
+  const trains = [...new Set(
+    rowsData.map(r => String(r.c[7]?.v ?? ""))
+  )]
+  .filter(Boolean)
+  .sort((a,b) => Number(a)-Number(b));
+
+  trains.forEach(t => {
+
+    let option = new Option(t,t);
+    $("trainSelect").add(option);
+
+  });
+
+
+  const types = [...new Set(
+    rowsData.map(r => String(r.c[5]?.v ?? "").trim())
+  )].filter(Boolean).sort();
+
+  types.forEach(t => {
+
+    $("typeSelect").add(new Option(t,t));
+
+  });
+
+
+  const times = [...new Set(
+    rowsData.map(r => normalizeTime(r.c[3]?.v))
+  )].filter(Boolean).sort();
+
+  times.forEach(t => {
+
+    $("timeSelect").add(
+      new Option(displayTime(t),t)
+    );
+
+  });
+
+}
+
+
+/* =========================
+   LOAD REPORT
+========================= */
+
+function loadReport() {
+
+  let train = $("trainSelect").value.trim();
+  let date = $("dateSelect").value;
+  let type = $("typeSelect").value.trim();
+  let time = normalizeTime($("timeSelect").value);
+
+  if (!train || !date || !type || !time) {
+
+    showStatus("Sila pilih semua parameter terlebih dahulu.");
+    return;
+  }
+
+  let row = rowsData.find(r => {
+
+    let sheetTrain = String(r.c[7]?.v ?? "").trim();
+    let sheetDate = parseSheetDate(r.c[2]?.v);
+    let sheetType = String(r.c[5]?.v ?? "").trim();
+    let sheetTime = normalizeTime(r.c[3]?.v);
+
+    return (
+      sheetTrain === train &&
+      sheetDate === date &&
+      sheetType === type &&
+      sheetTime === time
+    );
+
+  });
+
+
+  if (!row) {
+
+    $("report").style.display = "none";
+
+    showStatus(
+      `Data tidak dijumpai. Train: ${train} | Tarikh: ${date} | Jenis: ${type} | Masa: ${displayTime(time)}`
+    );
+
+    return;
+  }
+
+  $("status").style.display = "none";
+
+  $("report").style.display = "block";
+
+
+  /* MAIN INFORMATION */
+
+  $("trainSpan").textContent = train;
+
+  $("dateSpan").textContent = displayDate(date);
+
+  $("depotSpan").textContent = row.c[6]?.v || "-";
+
+  $("startTime").textContent = displayTime(row.c[3]?.v);
+
+  $("supervisor").textContent = row.c[8]?.v || "-";
+
+
+  /* CLEANING TYPE BADGE */
+
+  let typeText = row.c[5]?.v || "-";
+
+  let badge = $("cleaningType");
+
+  badge.textContent = typeText;
+  badge.className = "badge";
+
+  if (typeText.toLowerCase().includes("normal")) {
+    badge.classList.add("normal");
+  }
+
+  if (typeText.toLowerCase().includes("spot")) {
+    badge.classList.add("spot");
+  }
+
+  if (typeText.toLowerCase().includes("deep")) {
+    badge.classList.add("deep");
+  }
+
+
+  /* NEW: COLUMN N - CATATAN */
+
+  $("noteSpan").textContent =
+    row.c[13]?.v || "-";
+
+
+  /* IMAGE GALLERIES */
+
+  renderImages(
+    extractDriveIDs(row.c[10]?.v || ""),
+    $("before")
+  );
+
+  renderImages(
+    extractDriveIDs(row.c[11]?.v || ""),
+    $("during")
+  );
+
+  renderImages(
+    extractDriveIDs(row.c[12]?.v || ""),
+    $("after")
+  );
+
+}
+
+
+function showStatus(message) {
+
+  $("status").textContent = message;
+  $("status").style.display = "block";
+
+}
+
+
+/* =========================
+   PRINT PDF
+========================= */
+
+function printReport() {
+
+  if ($("report").style.display !== "block") {
+
+    alert("Sila load laporan terlebih dahulu.");
+    return;
+  }
+
+  window.print();
+
+}
+
+
+/* =========================
+   AUTO LOAD FROM LOOKER STUDIO
+========================= */
+
+function autoLoadFromURL() {
+
+  if (!paramTrain && !paramDate && !paramType && !paramTime) {
+    return;
+  }
+
+  if (!paramTrain || !paramDate || !paramType || !paramTime) {
+
+    showStatus("Parameter URL tidak lengkap.");
+    return;
+  }
+
+  $("trainSelect").value = paramTrain.trim();
+
+  $("dateSelect").value = paramDate.trim();
+
+  $("typeSelect").value = paramType.trim();
+
+  let urlTime = normalizeTime(paramTime);
+
+  if (urlTime) {
+
+    let timeOption = [...$("timeSelect").options]
+      .find(o => normalizeTime(o.value) === urlTime);
+
+    if (timeOption) {
+      $("timeSelect").value = timeOption.value;
+    }
+
+  }
+
+  loadReport();
+
+}
+
+
+/* =========================
+   FETCH GOOGLE SHEETS
+========================= */
+
+async function init() {
+
+  try {
+
+    showStatus("Loading Google Sheets data...");
+
+    const response = await fetch(sheetURL);
+
+    if (!response.ok) {
+      throw new Error("Google Sheets response: " + response.status);
+    }
+
+    const data = await response.text();
+
+    const match = data.match(
+      /google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/
+    );
+
+    if (!match) {
+      throw new Error("Google Sheets JSON format tidak sah.");
+    }
+
+    const json = JSON.parse(
+      match[1].replace(/;\s*$/, "")
+    );
+
+    rowsData = json.table.rows || [];
+
+    populateFilters();
+
+    $("status").style.display = "none";
+
+    autoLoadFromURL();
+
+  } catch(error) {
+
+    console.error("Dashboard error:", error);
+
+    showStatus(
+      "Gagal membaca Google Sheets: " + error.message
+    );
+
+  }
+
+}
+
+init();
+
+</script>
+
+</body>
+</html>
